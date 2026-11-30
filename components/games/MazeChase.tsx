@@ -25,6 +25,7 @@ import {
   refreshAttemptNumber,
   saveCompletedAttempt,
 } from "@/lib/attempts";
+import MathText from "@/components/MathText";
 
 const GRID = 5;
 const START = { row: 2, col: 0 };
@@ -252,7 +253,7 @@ export default function MazeChase({
 
       <ThemedCard family="arcade" className="mt-6">
         <p className="font-black text-white text-center mb-4 text-lg leading-snug">
-          Run to the answer for: <span className="text-emerald-200">{current.prompt}</span>
+          Run to the answer for: <MathText text={current.prompt} className="text-emerald-200" />
         </p>
 
         <div className="grid gap-1.5 mx-auto rounded-2xl bg-slate-950/70 p-2 border-4 border-emerald-300/30 shadow-inner" style={{ gridTemplateColumns: `repeat(${GRID}, minmax(0, 1fr))`, maxWidth: 440 }}>
@@ -269,7 +270,7 @@ export default function MazeChase({
                     cell.kind === "empty" ? "bg-emerald-900/60 border-emerald-500/25 text-white/20" : "",
                   ].join(" ")}
                 >
-                  {isPlayer ? "🧭" : cell.kind === "enemy" ? "👾" : cell.label}
+                  {isPlayer ? "🧭" : cell.kind === "enemy" ? "👾" : cell.label ? <MathText text={cell.label} /> : null}
                 </div>
               );
             })

@@ -25,6 +25,7 @@ import Confetti from "./Confetti";
 import ThemedCard from "./ui/ThemedCard";
 import QuestionTransition from "./ui/QuestionTransition";
 import QuestionTables from "./QuestionTables";
+import MathText from "@/components/MathText";
 
 interface PreparedQuestion {
   q: McqQuestion;
@@ -221,7 +222,7 @@ export default function QuizGame({
             Item {current.q.number ?? index + 1}
           </p>
           <p className="text-2xl font-bold text-[var(--foreground)] leading-snug">
-            <span className="whitespace-pre-line">{current.q.prompt}</span>
+            <MathText text={current.q.prompt} />
           </p>
           {current.q.tables && <QuestionTables tables={current.q.tables} />}
           {current.q.imageUrl && (
@@ -261,7 +262,7 @@ export default function QuizGame({
                     className="mb-2 max-h-28 w-full rounded-lg object-contain bg-white/70"
                   />
                 )}
-                {c.text}
+                <MathText text={c.text} />
               </button>
             );
           })}

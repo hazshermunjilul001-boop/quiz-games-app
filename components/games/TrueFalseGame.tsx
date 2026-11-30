@@ -19,6 +19,7 @@ import {
   refreshAttemptNumber,
   saveCompletedAttempt,
 } from "@/lib/attempts";
+import MathText from "@/components/MathText";
 
 interface Statement {
   question: McqQuestion;
@@ -194,7 +195,7 @@ export default function TrueFalseGame({
       <div className="mt-6 bg-white border border-zinc-200 rounded-xl p-6">
         <p className="text-xs uppercase tracking-wide text-zinc-400 font-medium">Statement</p>
         <p className="text-lg font-semibold text-zinc-900 mt-1">
-          {current.question.prompt} <span className="text-indigo-700">{current.shownChoice}</span>
+          <MathText text={current.question.prompt} /> <MathText text={current.shownChoice} className="text-indigo-700" />
         </p>
 
         <div className="mt-5 grid grid-cols-2 gap-3">

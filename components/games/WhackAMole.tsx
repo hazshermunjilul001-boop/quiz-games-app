@@ -25,6 +25,7 @@ import {
   refreshAttemptNumber,
   saveCompletedAttempt,
 } from "@/lib/attempts";
+import MathText from "@/components/MathText";
 
 const HOLES = 6;
 const MOLE_UP_MS = 1300;
@@ -258,7 +259,7 @@ export default function WhackAMole({
       <ThemedCard family="arcade" className="mt-6">
         <div className="relative z-10">
         <p className="font-black text-white text-center mb-4 text-lg leading-snug">
-          Whack the answer to: <span className="text-amber-200">{current.prompt}</span>
+          Whack the answer to: <MathText text={current.prompt} className="text-amber-200" />
         </p>
 
         <div className="grid grid-cols-3 gap-3 sm:gap-5">
@@ -270,7 +271,7 @@ export default function WhackAMole({
                   className="mole-pop absolute inset-1 rounded-[45%] bg-gradient-to-b from-amber-500 to-amber-800 text-white text-xs font-black flex flex-col items-center justify-center text-center p-1 cursor-pointer hover:brightness-110 shadow-lg"
                 >
                   <span className="text-3xl leading-none" aria-hidden>🦔</span>
-                  <span className="mt-1 line-clamp-3">{mole.text}</span>
+                  <span className="mt-1 line-clamp-3"><MathText text={mole.text} /></span>
                 </button>
               )}
             </div>

@@ -27,6 +27,7 @@ import {
   refreshAttemptNumber,
   saveCompletedAttempt,
 } from "@/lib/attempts";
+import MathText from "@/components/MathText";
 
 export interface MovingTargetsVariant {
   /** Template id used when recording attempts ("flying-fruit", "airplane"). */
@@ -251,7 +252,7 @@ export default function MovingTargetsGame({
 
       <ThemedCard family="arcade" className="mt-6">
         <QuestionTransition transitionKey={current.id}>
-        <p className="font-black text-white text-center mb-4 text-lg leading-snug">{current.prompt}</p>
+        <p className="font-black text-white text-center mb-4 text-lg leading-snug"><MathText text={current.prompt} /></p>
 
         <div className={`relative h-72 rounded-3xl overflow-hidden border border-white/30 shadow-inner ${variant.background}`}>
           <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-white/35" />
@@ -266,7 +267,7 @@ export default function MovingTargetsGame({
                 animationDelay: `${token.delayMs}ms`,
               }}
             >
-              <span className="text-xl" aria-hidden>{variant.icon}</span> {token.text}
+              <span className="text-xl" aria-hidden>{variant.icon}</span> <MathText text={token.text} />
             </button>
           ))}
 

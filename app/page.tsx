@@ -10,6 +10,7 @@ import Welcome from "@/components/Welcome";
 import CustomImport from "@/components/CustomImport";
 import ShareLinkModal from "@/components/ShareLinkModal";
 import QuestionTables from "@/components/games/QuestionTables";
+import MathText from "@/components/MathText";
 import { McqQuestion, Question, QuestionBank } from "@/lib/schema";
 
 type Screen = "welcome" | "import" | "custom" | "play";
@@ -269,7 +270,7 @@ function ImportPreview({
               {q.type === "mcq" && (
                 <>
                   <p className="font-semibold text-[var(--foreground)]">
-                    {q.number ?? i + 1}. <span className="whitespace-pre-line">{q.prompt}</span>
+                    {q.number ?? i + 1}. <MathText text={q.prompt} />
                   </p>
                   {q.tables && <QuestionTables tables={q.tables} className="mt-2" />}
                   <ul className="mt-1 pl-4 space-y-0.5">
@@ -278,7 +279,7 @@ function ImportPreview({
                         key={ci}
                         className={ci === q.correctIndex ? "text-correct font-semibold" : "text-zinc-600"}
                       >
-                        <span>{String.fromCharCode(65 + ci)}. {c} {ci === q.correctIndex && "✓"}</span>
+                        <span>{String.fromCharCode(65 + ci)}. <MathText text={c} /> {ci === q.correctIndex && "✓"}</span>
                         {q.choiceImages?.[ci] && (
                           <img
                             src={q.choiceImages[ci]}

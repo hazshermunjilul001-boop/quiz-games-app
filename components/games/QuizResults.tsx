@@ -15,6 +15,7 @@ import Confetti from "./Confetti";
 import { formatDuration, AttemptSummary } from "@/lib/attempts";
 import { QuestionTable } from "@/lib/schema";
 import QuestionTables from "./QuestionTables";
+import MathText from "@/components/MathText";
 
 export interface ReviewItem {
   /** "Item 1", "Item 2", ... label shown in the review list. */
@@ -131,7 +132,7 @@ export default function QuizResults({
                 </span>
                 <div className="min-w-0">
                   <p className="text-xs font-bold uppercase tracking-wide text-zinc-500">{item.label}</p>
-                  <p className="text-sm font-semibold text-[var(--foreground)] leading-snug">{item.prompt}</p>
+                  <p className="text-sm font-semibold text-[var(--foreground)] leading-snug"><MathText text={item.prompt} /></p>
                   {item.tables && <QuestionTables tables={item.tables} className="mt-2" />}
                   {item.imageUrl && (
                     <div className="my-2 flex justify-center">
@@ -145,7 +146,7 @@ export default function QuizResults({
                   <p className="text-sm mt-1.5">
                     <span className="text-zinc-500">Your answer: </span>
                     <span className={item.isCorrect ? "font-bold text-correct" : "font-bold text-incorrect"}>
-                      {item.yourAnswer}
+                      <MathText text={item.yourAnswer} />
                     </span>
                   </p>
                   {item.yourAnswerImageUrl && (
@@ -154,7 +155,7 @@ export default function QuizResults({
                   {!item.isCorrect && (
                     <p className="text-sm mt-0.5">
                       <span className="text-zinc-500">Correct answer: </span>
-                      <span className="font-bold text-correct">{item.correctAnswer}</span>
+                      <span className="font-bold text-correct"><MathText text={item.correctAnswer} /></span>
                     </p>
                   )}
                   {!item.isCorrect && item.correctAnswerImageUrl && (

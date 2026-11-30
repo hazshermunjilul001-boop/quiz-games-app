@@ -19,6 +19,7 @@ import { useCurrentUser } from "@/lib/auth";
 import { getAttemptDetailsForMyQuizzes, listMyBanks, listAttemptsForMyQuizzes, AttemptRow, SavedActivity, SetupRequiredError } from "@/lib/persistence";
 import { isSupabaseConfigured } from "@/lib/supabaseClient";
 import { formatDuration } from "@/lib/attempts";
+import MathText from "@/components/MathText";
 
 /** Friendly names for the games that record attempts. */
 const GAME_NAMES: Record<string, string> = {
@@ -491,7 +492,7 @@ export default function DashboardPage() {
                                                   <div className="min-w-0">
                                                     <p className="font-medium text-zinc-800 leading-snug">
                                                       <span className="text-zinc-400 font-bold text-xs mr-1">{d.label}</span>
-                                                      {d.prompt}
+                                                      <MathText text={d.prompt} />
                                                     </p>
                                                     <p className="text-xs mt-0.5">
                                                       <span className="text-zinc-500">Their answer: </span>
@@ -500,12 +501,12 @@ export default function DashboardPage() {
                                                           d.isCorrect ? "font-bold text-correct" : "font-bold text-incorrect"
                                                         }
                                                       >
-                                                        {d.yourAnswer}
+                                                        <MathText text={d.yourAnswer} />
                                                       </span>
                                                       {!d.isCorrect && (
                                                         <>
                                                           <span className="text-zinc-500"> · Correct: </span>
-                                                          <span className="font-bold text-correct">{d.correctAnswer}</span>
+                                                          <span className="font-bold text-correct"><MathText text={d.correctAnswer} /></span>
                                                         </>
                                                       )}
                                                     </p>
