@@ -162,6 +162,7 @@ create table if not exists quiz_attempts (
 alter table quiz_attempts add column if not exists student_email text not null default '';
 
 create index if not exists quiz_attempts_owner_idx on quiz_attempts (user_id, finished_at desc);
+create index if not exists quiz_attempts_owner_page_idx on quiz_attempts (user_id, finished_at desc, id desc);
 create index if not exists quiz_attempts_quiz_idx on quiz_attempts (share_code, student_key, attempt_number);
 
 alter table quiz_attempts enable row level security;

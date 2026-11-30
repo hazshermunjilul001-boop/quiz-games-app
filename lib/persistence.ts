@@ -153,43 +153,92 @@ export interface AttemptRow {
   finishedAt: string;
 }
 
-/** Every attempt recorded on the signed-in teacher's quizzes, newest
- * first. RLS scopes this to rows owned by the caller — see the "owner can
- * read their quizzes' attempts" policy in supabase/schema.sql. */
-export async function listAttemptsForMyQuizzes(): Promise<AttemptRow[]> {
+const ATTEMPT_PAGE_SIZE = 100;
+
+/** Every attempt recorded on the signed-in teacher's quizzes, newest first.
+ * Fetching in keyset pages keeps any single database statement bounded; the
+ * owner filter also gives Postgres a direct path into the matching index.
+ * Item-review JSON is deliberately omitted and loaded only when expanded. */
+export async function listAttemptsForMyQuizzes(ownerId: string): Promise<AttemptRow[]> {
   if (!isSupabaseConfigured) {
     throw new Error("This requires Supabase to be configured (see supabase/schema.sql).");
   }
-  const supabase = getSupabaseClient();
-  const { data, error } = await supabase
-    .from("quiz_attempts")
-    .select(
-      "id, share_code, student_name, student_key, student_email, student_section, game, attempt_number, score, total, duration_sec, details, finished_at"
-    )
-    .order("finished_at", { ascending: false });
+  if (!ownerId) return [];
 
-  if (error) {
-    // PostgREST's "table missing" error (PGRST205 — "Could not find the
-    // table 'public.quiz_attempts' in the schema cache") means the setup
-    // SQL hasn't been run; surface that as an actionable setup step.
-    if (error.code === "PGRST205" || /schema cache|could not find the table/i.test(error.message)) {
-      throw new SetupRequiredError();
+  const supabase = getSupabaseClient();
+  const attempts: AttemptRow[] = [];
+  let cursor: { finishedAt: string; id: string } | null = null;
+
+  while (true) {
+    let query = supabase
+      .from("quiz_attempts")
+      .select(
+        "id, share_code, student_name, student_key, student_email, student_section, game, attempt_number, score, total, duration_sec, finished_at"
+      )
+      .eq("user_id", ownerId)
+      .order("finished_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(ATTEMPT_PAGE_SIZE);
+
+    if (cursor) {
+      query = query.or(
+        `finished_at.lt.${cursor.finishedAt},and(finished_at.eq.${cursor.finishedAt},id.lt.${cursor.id})`
+      );
     }
-    throw new Error(`Couldn't load student attempts: ${error.message}`);
+
+    const { data, error } = await query;
+    if (error) {
+      // PostgREST's "table missing" error (PGRST205 — "Could not find the
+      // table 'public.quiz_attempts' in the schema cache") means the setup
+      // SQL hasn't been run; surface that as an actionable setup step.
+      if (error.code === "PGRST205" || /schema cache|could not find the table/i.test(error.message)) {
+        throw new SetupRequiredError();
+      }
+      throw new Error(`Couldn't load student attempts: ${error.message}`);
+    }
+
+    const page = data ?? [];
+    attempts.push(...page.map((row) => ({
+      id: row.id,
+      shareCode: row.share_code,
+      studentName: row.student_name,
+      studentKey: row.student_key,
+      studentEmail: row.student_email ?? "",
+      studentSection: row.student_section ?? "",
+      game: row.game,
+      attemptNumber: row.attempt_number,
+      score: row.score,
+      total: row.total,
+      durationSec: row.duration_sec,
+      details: [],
+      finishedAt: row.finished_at,
+    })));
+
+    if (page.length < ATTEMPT_PAGE_SIZE) break;
+    const last = page[page.length - 1];
+    cursor = { finishedAt: last.finished_at, id: last.id };
   }
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    shareCode: row.share_code,
-    studentName: row.student_name,
-    studentKey: row.student_key,
-    studentEmail: row.student_email ?? "",
-    studentSection: row.student_section ?? "",
-    game: row.game,
-    attemptNumber: row.attempt_number,
-    score: row.score,
-    total: row.total,
-    durationSec: row.duration_sec,
-    details: Array.isArray(row.details) ? row.details : [],
-    finishedAt: row.finished_at,
-  }));
+
+  return attempts;
+}
+
+/** Loads the potentially large item-review JSON only after a teacher opens
+ * one attempt. RLS still applies; the explicit owner and attempt filters
+ * also make the intended scope clear to PostgREST. */
+export async function getAttemptDetailsForMyQuizzes(
+  ownerId: string,
+  attemptId: string
+): Promise<AttemptRow["details"]> {
+  if (!isSupabaseConfigured) {
+    throw new Error("This requires Supabase to be configured (see supabase/schema.sql).");
+  }
+  const { data, error } = await getSupabaseClient()
+    .from("quiz_attempts")
+    .select("details")
+    .eq("user_id", ownerId)
+    .eq("id", attemptId)
+    .maybeSingle();
+
+  if (error) throw new Error(`Couldn't load item review: ${error.message}`);
+  return Array.isArray(data?.details) ? data.details as AttemptRow["details"] : [];
 }

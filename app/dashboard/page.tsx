@@ -16,7 +16,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useCurrentUser } from "@/lib/auth";
-import { listMyBanks, listAttemptsForMyQuizzes, AttemptRow, SavedActivity, SetupRequiredError } from "@/lib/persistence";
+import { getAttemptDetailsForMyQuizzes, listMyBanks, listAttemptsForMyQuizzes, AttemptRow, SavedActivity, SetupRequiredError } from "@/lib/persistence";
 import { isSupabaseConfigured } from "@/lib/supabaseClient";
 import { formatDuration } from "@/lib/attempts";
 
@@ -75,6 +75,7 @@ function groupByStudent(attempts: AttemptRow[]): StudentGroup[] {
 
 export default function DashboardPage() {
   const { user, loading: authLoading } = useCurrentUser();
+  const ownerId = user?.id;
   const [activities, setActivities] = useState<SavedActivity[] | null>(null);
   const [attempts, setAttempts] = useState<AttemptRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -86,12 +87,19 @@ export default function DashboardPage() {
   const [openStudents, setOpenStudents] = useState<Set<string>>(new Set());
   const [openAttempts, setOpenAttempts] = useState<Set<string>>(new Set());
   const [sortMode, setSortMode] = useState<"name" | "lowest">("name");
+  const [detailsByAttempt, setDetailsByAttempt] = useState<Record<string, AttemptRow["details"]>>({});
+  const [loadingDetailIds, setLoadingDetailIds] = useState<Set<string>>(new Set());
+  const [detailErrors, setDetailErrors] = useState<Record<string, string>>({});
 
   const loadData = useCallback(async () => {
+    if (!ownerId) return;
     setLoadingData(true);
     setError(null);
+    setDetailsByAttempt({});
+    setDetailErrors({});
+    setLoadingDetailIds(new Set());
     try {
-      const [banks, rows] = await Promise.all([listMyBanks(), listAttemptsForMyQuizzes()]);
+      const [banks, rows] = await Promise.all([listMyBanks(), listAttemptsForMyQuizzes(ownerId)]);
       setActivities(banks);
       setAttempts(rows);
     } catch (e) {
@@ -103,12 +111,12 @@ export default function DashboardPage() {
     } finally {
       setLoadingData(false);
     }
-  }, []);
+  }, [ownerId]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!ownerId) return;
     loadData();
-  }, [user, loadData]);
+  }, [ownerId, loadData]);
 
   // Deep link from My Activities / share screens: /dashboard?quiz=CODE
   // pre-expands that quiz's student list.
@@ -122,6 +130,31 @@ export default function DashboardPage() {
     if (next.has(key)) next.delete(key);
     else next.add(key);
     apply(next);
+  }
+
+  async function loadAttemptDetails(attemptId: string) {
+    if (!user || Object.prototype.hasOwnProperty.call(detailsByAttempt, attemptId) || loadingDetailIds.has(attemptId)) return;
+    setLoadingDetailIds((current) => new Set(current).add(attemptId));
+    setDetailErrors((current) => {
+      const next = { ...current };
+      delete next[attemptId];
+      return next;
+    });
+    try {
+      const details = await getAttemptDetailsForMyQuizzes(user.id, attemptId);
+      setDetailsByAttempt((current) => ({ ...current, [attemptId]: details }));
+    } catch (e) {
+      setDetailErrors((current) => ({
+        ...current,
+        [attemptId]: e instanceof Error ? e.message : "Couldn't load item review.",
+      }));
+    } finally {
+      setLoadingDetailIds((current) => {
+        const next = new Set(current);
+        next.delete(attemptId);
+        return next;
+      });
+    }
   }
 
   async function copyLink(code: string) {
@@ -386,10 +419,17 @@ export default function DashboardPage() {
                               {s.attempts.map((a) => {
                                 const aOpen = openAttempts.has(a.id);
                                 const p = pct(a.score, a.total);
+                                const details = detailsByAttempt[a.id];
+                                const detailLoading = loadingDetailIds.has(a.id);
                                 return (
                                   <div key={a.id} className="border border-zinc-100 rounded-xl overflow-hidden">
                                     <button
-                                      onClick={() => toggle(openAttempts, setOpenAttempts, a.id)}
+                                      onClick={() => {
+                                        toggle(openAttempts, setOpenAttempts, a.id);
+                                        if (!Object.prototype.hasOwnProperty.call(detailsByAttempt, a.id)) {
+                                          void loadAttemptDetails(a.id);
+                                        }
+                                      }}
                                       className="w-full text-left px-3 py-2.5 flex items-center justify-between gap-3 flex-wrap hover:bg-zinc-50 transition-colors cursor-pointer"
                                     >
                                       <div className="flex items-center gap-2 text-sm flex-wrap">
@@ -410,53 +450,70 @@ export default function DashboardPage() {
 
                                     {aOpen && (
                                       <div className="border-t border-zinc-100 bg-zinc-50/60 p-3">
-                                        <p className="text-xs font-bold text-zinc-400 uppercase tracking-wide mb-2">
-                                          Item review — {a.details.filter((d) => d.isCorrect).length} correct ·{" "}
-                                          {a.details.filter((d) => !d.isCorrect).length} wrong
-                                        </p>
-                                        {a.details.length === 0 ? (
+                                        {detailLoading ? (
+                                          <p className="text-sm text-zinc-500">Loading item review…</p>
+                                        ) : detailErrors[a.id] ? (
+                                          <div className="flex flex-wrap items-center gap-2 text-sm">
+                                            <p className="text-incorrect">{detailErrors[a.id]}</p>
+                                            <button
+                                              type="button"
+                                              onClick={() => void loadAttemptDetails(a.id)}
+                                              className="font-bold text-brand underline underline-offset-2"
+                                            >
+                                              Try again
+                                            </button>
+                                          </div>
+                                        ) : details === undefined ? (
+                                          <p className="text-sm text-zinc-500">Loading item review…</p>
+                                        ) : details.length === 0 ? (
                                           <p className="text-sm text-zinc-500">
                                             Item details for this attempt weren&rsquo;t saved (attempt recorded before
                                             details were tracked, or saved offline).
                                           </p>
                                         ) : (
-                                          <ol className="space-y-1.5">
-                                            {a.details.map((d, i) => (
-                                              <li key={i} className="flex items-start gap-2 text-sm">
-                                                <span
-                                                  className={[
-                                                    "shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-black text-white mt-0.5",
-                                                    d.isCorrect ? "bg-correct" : "bg-incorrect",
-                                                  ].join(" ")}
-                                                  aria-label={d.isCorrect ? "Correct" : "Wrong"}
-                                                >
-                                                  {d.isCorrect ? "✓" : "✕"}
-                                                </span>
-                                                <div className="min-w-0">
-                                                  <p className="font-medium text-zinc-800 leading-snug">
-                                                    <span className="text-zinc-400 font-bold text-xs mr-1">{d.label}</span>
-                                                    {d.prompt}
-                                                  </p>
-                                                  <p className="text-xs mt-0.5">
-                                                    <span className="text-zinc-500">Their answer: </span>
-                                                    <span
-                                                      className={
-                                                        d.isCorrect ? "font-bold text-correct" : "font-bold text-incorrect"
-                                                      }
-                                                    >
-                                                      {d.yourAnswer}
-                                                    </span>
-                                                    {!d.isCorrect && (
-                                                      <>
-                                                        <span className="text-zinc-500"> · Correct: </span>
-                                                        <span className="font-bold text-correct">{d.correctAnswer}</span>
-                                                      </>
-                                                    )}
-                                                  </p>
-                                                </div>
-                                              </li>
-                                            ))}
-                                          </ol>
+                                          <>
+                                            <p className="text-xs font-bold text-zinc-400 uppercase tracking-wide mb-2">
+                                              Item review — {details.filter((d) => d.isCorrect).length} correct ·{" "}
+                                              {details.filter((d) => !d.isCorrect).length} wrong
+                                            </p>
+                                            <ol className="space-y-1.5">
+                                              {details.map((d, i) => (
+                                                <li key={i} className="flex items-start gap-2 text-sm">
+                                                  <span
+                                                    className={[
+                                                      "shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-black text-white mt-0.5",
+                                                      d.isCorrect ? "bg-correct" : "bg-incorrect",
+                                                    ].join(" ")}
+                                                    aria-label={d.isCorrect ? "Correct" : "Wrong"}
+                                                  >
+                                                    {d.isCorrect ? "✓" : "✕"}
+                                                  </span>
+                                                  <div className="min-w-0">
+                                                    <p className="font-medium text-zinc-800 leading-snug">
+                                                      <span className="text-zinc-400 font-bold text-xs mr-1">{d.label}</span>
+                                                      {d.prompt}
+                                                    </p>
+                                                    <p className="text-xs mt-0.5">
+                                                      <span className="text-zinc-500">Their answer: </span>
+                                                      <span
+                                                        className={
+                                                          d.isCorrect ? "font-bold text-correct" : "font-bold text-incorrect"
+                                                        }
+                                                      >
+                                                        {d.yourAnswer}
+                                                      </span>
+                                                      {!d.isCorrect && (
+                                                        <>
+                                                          <span className="text-zinc-500"> · Correct: </span>
+                                                          <span className="font-bold text-correct">{d.correctAnswer}</span>
+                                                        </>
+                                                      )}
+                                                    </p>
+                                                  </div>
+                                                </li>
+                                              ))}
+                                            </ol>
+                                          </>
                                         )}
                                       </div>
                                     )}
